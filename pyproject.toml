@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=75,<81"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cosigner"
+version = "0.1.0"
+description = "A safety-first Life Admin agent for bill processing and payment preparation."
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+license = "MIT"
+authors = [
+    { name = "Bade Hari Preetham" }
+]
+dependencies = [
+    "pydantic==2.14.4",
+    "python-dotenv==1.2.4",
+    "fastapi==0.165.0",
+    "uvicorn[standard]==0.55.0",
+    "httpx==0.29.0",
+    "tzdata==2026.6",
+    "pycountry==24.6.1",
+    "dkimpy==1.1.8",
+    "cryptography==46.0.7",
+    "itsdangerous==2.2.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==8.4.2",
+    "hypothesis==6.170.23",
+]
+
+[project.scripts]
+cosigner = "cosigner.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["cosigner*"]
+
+[tool.setuptools.package-data]
+cosigner = [
+    "dashboard_static/*.html",
+    "dashboard_static/*.css",
+    "dashboard_static/*.js",
+]

@@ -51,32 +51,32 @@ sandbox. Cosigner does not connect to real bank payment rails.
 
 ## Setup
 
-Clone the repository:
+Clone the repository and install Cosigner.
+
+**Windows PowerShell**
 
 ```powershell
 git clone https://github.com/Hari-preetham-B/cosigner.git
 cd cosigner
-```
-
-Create and activate a virtual environment:
-
-```powershell
 py -3.13 -m venv .venv
-.venv\Scripts\Activate.ps1
-```
-
-Install dependencies:
-
-```powershell
+.\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+python -m pip install -e ".[dev]"
 ```
 
-Configure the source package path in the current PowerShell session:
+**Linux (Bash)**
 
-```powershell
-$env:PYTHONPATH = "$PWD\src"
+```bash
+git clone https://github.com/Hari-preetham-B/cosigner.git
+cd cosigner
+python3.13 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev]"
 ```
+
+Editable installation makes the package and CLI available without setting
+`PYTHONPATH`. The development extra installs the test tools.
 
 Initialize the database:
 
@@ -158,8 +158,8 @@ python -m cosigner sandbox
 
 The dashboard and payment sandbox run as separate local services.
 
-Open two PowerShell terminals, activate the virtual environment, and set
-PYTHONPATH in each terminal.
+Open two terminals and activate the virtual environment in each
+terminal. No `PYTHONPATH` configuration is required.
 
 Terminal 1, start the synthetic payment sandbox:
 
