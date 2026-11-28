@@ -85,10 +85,42 @@
 - [x] Full test suite and compilation validation (311 tests passed)
 - [x] Initial Trap Pack compatibility evaluation documented (4 of 20 inputs tested; 16 not individually evaluated)
 - [x] README review and local-link verification
-- [ ] Fresh-clone setup verification
+- [x] Fresh-clone setup verification (Python 3.13.14; 311 tests passed, 1 warning)
 - [x] Final security and repository review
 - [ ] G3 commit and push
 - [ ] GitHub Actions verification
+
+## G4: Hardening and packaging
+
+### G4.0: Baseline verification
+
+- [x] Kickoff timestamp checked against repository commit history
+- [x] Fresh clone created and dependencies installed
+- [x] Fresh-clone dependency check passed (`pip check`)
+- [x] Fresh-clone compatibility check passed
+- [x] Fresh-clone full test suite passed (311 passed, 1 warning)
+- [x] Targeted source and test search found no configured external LLM provider integration
+- [x] All 20 Trap Pack input files confirmed committed
+- [x] Trap Pack inventory and initial evaluation documents confirmed committed
+- [x] Organiser clarification questions confirmed posted
+- [ ] Organiser responses reviewed and recorded (response status not yet confirmed)
+
+### G4.1: Packaging
+
+- [x] `pyproject.toml` added with package metadata and pinned runtime dependencies
+- [x] Development dependencies separated into the `dev` extra
+- [x] `requirements.txt` delegates installation to the project metadata
+- [x] Console entry point configured
+- [x] Dashboard static assets included in package data
+- [x] README setup instructions documented for Windows PowerShell and Linux Bash
+- [x] MIT licence metadata and named copyright holder verified
+- [x] Editable installation completed without requiring `PYTHONPATH`
+- [x] Wheel built and inspected for metadata, dependencies, assets, and console entry point
+- [x] Installed package import and CLI entry points verified
+- [x] `pip check` passed with no broken requirements
+- [x] Compatibility check passed
+- [x] Full test suite passed (311 passed, 1 warning in 18.03s)
+- [x] G4.1 changes isolated on branch `g4.1-packaging`
 
 ## Submission readiness
 
