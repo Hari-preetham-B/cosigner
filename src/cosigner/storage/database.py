@@ -19,7 +19,7 @@ from cosigner.models import (
     SenderAuthLevel,
     ValidationOutcome,
 )
-from cosigner.storage.audit import append_event
+from cosigner.storage.audit import append_event, initialize_audit
 
 
 @contextmanager
@@ -135,6 +135,40 @@ def initialize_database(db_path: str | Path) -> None:
             )
             """
         )
+
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS non_payment_effects (
+                effect_id TEXT PRIMARY KEY,
+                effect_type TEXT NOT NULL CHECK (effect_type IN ('CALENDAR_REMINDER_CREATE', 'DIGEST_WRITE')),
+                source_id TEXT NOT NULL,
+                content_sha256 TEXT NOT NULL,
+                idempotency_key TEXT NOT NULL UNIQUE,
+                payload_json TEXT NOT NULL,
+                payload_hash TEXT NOT NULL,
+                state TEXT NOT NULL CHECK (
+                    state IN ('PENDING', 'DISPATCHING', 'SUCCEEDED', 'FAILED', 'UNCERTAIN')
+                ),
+                attempt_count INTEGER NOT NULL DEFAULT 0,
+                attempt_id TEXT,
+                dispatch_started_at TEXT,
+                authorization_id TEXT,
+                result_json TEXT,
+                error_json TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+            """
+        )
+
+        connection.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_non_payment_effects_state
+            ON non_payment_effects(state)
+            """
+        )
+
+        initialize_audit(connection)
 
 
 def save_item(
