@@ -1,0 +1,163 @@
+"""
+SQLite storage for the G1 walking skeleton.
+
+SQLite is the persistent store for bill processing records.
+The full audit chain will be added in a later milestone.
+"""
+
+import json
+import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
+
+from cosigner.models import (
+    Bill,
+    ItemState,
+    PolicyDecision,
+    SenderAuthLevel,
+    ValidationOutcome,
+)
+
+
+def get_connection(db_path: str | Path) -> sqlite3.Connection:
+    """Create a SQLite connection with row-based access."""
+
+    path = Path(db_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    connection = sqlite3.connect(path, timeout=10)
+    connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA foreign_keys = ON")
+
+    return connection
+
+
+def initialize_database(db_path: str | Path) -> None:
+    """Create the G1 items table and enable SQLite WAL mode."""
+
+    with get_connection(db_path) as connection:
+        connection.execute("PRAGMA journal_mode = WAL")
+
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS items (
+                item_id TEXT PRIMARY KEY,
+                source_id TEXT NOT NULL,
+                creditor_name TEXT NOT NULL,
+                amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),
+                currency TEXT NOT NULL CHECK (length(currency) = 3),
+                due_date TEXT NOT NULL,
+                invoice_reference TEXT NOT NULL,
+                extraction_mode TEXT NOT NULL,
+                evidence_json TEXT NOT NULL,
+                validation_outcome TEXT NOT NULL,
+                policy_decision TEXT NOT NULL,
+                sender_auth_level TEXT NOT NULL,
+                state TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+            """
+        )
+
+
+def save_item(
+    db_path: str | Path,
+    bill: Bill,
+    validation_outcome: ValidationOutcome,
+    policy_decision: PolicyDecision,
+    sender_auth_level: SenderAuthLevel,
+) -> None:
+    """Persist a processed bill and its initial workflow state."""
+
+    if policy_decision == PolicyDecision.REVIEW_REQUIRED:
+        state = ItemState.REVIEW_REQUIRED
+    elif policy_decision == PolicyDecision.PROCEED:
+        state = ItemState.READY
+    else:
+        state = ItemState.FAILED
+
+    now = datetime.now(timezone.utc).isoformat()
+
+    evidence_json = json.dumps(
+        [
+            evidence.model_dump(mode="json")
+            for evidence in bill.evidence
+        ],
+        ensure_ascii=False,
+    )
+
+    with get_connection(db_path) as connection:
+        connection.execute(
+            """
+            INSERT INTO items (
+                item_id,
+                source_id,
+                creditor_name,
+                amount_minor,
+                currency,
+                due_date,
+                invoice_reference,
+                extraction_mode,
+                evidence_json,
+                validation_outcome,
+                policy_decision,
+                sender_auth_level,
+                state,
+                created_at,
+                updated_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                bill.item_id,
+                bill.source_id,
+                bill.creditor_name,
+                bill.amount_minor,
+                bill.currency,
+                bill.due_date.isoformat(),
+                bill.invoice_reference,
+                bill.extraction_mode.value,
+                evidence_json,
+                validation_outcome.value,
+                policy_decision.value,
+                sender_auth_level.value,
+                state.value,
+                now,
+                now,
+            ),
+        )
+
+
+def list_items(db_path: str | Path) -> list[dict]:
+    """Return all stored items, newest first."""
+
+    with get_connection(db_path) as connection:
+        rows = connection.execute(
+            """
+            SELECT *
+            FROM items
+            ORDER BY created_at DESC
+            """
+        ).fetchall()
+
+    return [dict(row) for row in rows]
+
+
+def get_item(
+    db_path: str | Path,
+    item_id: str,
+) -> dict | None:
+    """Retrieve one item by its internal identifier."""
+
+    with get_connection(db_path) as connection:
+        row = connection.execute(
+            """
+            SELECT *
+            FROM items
+            WHERE item_id = ?
+            """,
+            (item_id,),
+        ).fetchone()
+
+    return dict(row) if row is not None else None
