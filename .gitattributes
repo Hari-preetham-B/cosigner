@@ -1,0 +1,15 @@
+﻿* text=auto
+
+# Preserve email files exactly as supplied
+*.eml -text
+
+# Preserve binary fixtures
+*.pdf -text
+*.png -text
+*.jpg -text
+*.jpeg -text
+*.webp -text
+*.zip -text
+*.db -text
+*.sqlite -text
+*.eml -text whitespace=cr-at-eol
