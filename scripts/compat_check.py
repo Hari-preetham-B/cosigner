@@ -1,15 +1,19 @@
 ﻿from datetime import datetime
 from importlib.metadata import PackageNotFoundError, version
-from pathlib import Path
+import sys
 import sqlite3
 import tempfile
 from zoneinfo import ZoneInfo
 
+from pathlib import Path
 import fastapi
 import httpx
 import hypothesis
 import pydantic
 import pytest
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 from cosigner.models import CosignerBaseModel
 
