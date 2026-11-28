@@ -6,6 +6,7 @@ from pathlib import Path
 
 from cosigner.models_payee import TrustedPayee
 from cosigner.storage.database import get_connection, initialize_database
+from cosigner.storage.audit import append_event
 
 
 def normalize_creditor_name(value: str) -> str:
@@ -63,6 +64,21 @@ def add_trusted_payee(
                 now,
                 now,
             ),
+        )
+
+        append_event(
+            connection,
+            db_path,
+            entity_type="payee",
+            entity_id=payee.payee_id,
+            event_type="PAYEE_ADDED",
+            new_state="ACTIVE" if payee.active else "INACTIVE",
+            payload={
+                "creditor_name": payee.creditor_name,
+                "currency": payee.currency,
+                "version": payee.version,
+                "active": payee.active,
+            },
         )
 
 

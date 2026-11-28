@@ -7,6 +7,8 @@ The full audit chain will be added in a later milestone.
 
 import json
 import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -17,10 +19,12 @@ from cosigner.models import (
     SenderAuthLevel,
     ValidationOutcome,
 )
+from cosigner.storage.audit import append_event
 
 
-def get_connection(db_path: str | Path) -> sqlite3.Connection:
-    """Create a SQLite connection with row-based access."""
+@contextmanager
+def get_connection(db_path: str | Path) -> Iterator[sqlite3.Connection]:
+    """Provide a SQLite connection that always closes after use."""
 
     path = Path(db_path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -29,7 +33,11 @@ def get_connection(db_path: str | Path) -> sqlite3.Connection:
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
 
-    return connection
+    try:
+        with connection:
+            yield connection
+    finally:
+        connection.close()
 
 
 def initialize_database(db_path: str | Path) -> None:
@@ -53,12 +61,63 @@ def initialize_database(db_path: str | Path) -> None:
                 validation_outcome TEXT NOT NULL,
                 policy_decision TEXT NOT NULL,
                 sender_auth_level TEXT NOT NULL,
+                auth_evidence_json TEXT NOT NULL DEFAULT '{}',
                 state TEXT NOT NULL,
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             )
             """
         )
+
+        item_columns = {
+            row["name"]
+            for row in connection.execute(
+                "PRAGMA table_info(items)"
+            ).fetchall()
+        }
+
+        if "auth_evidence_json" not in item_columns:
+            connection.execute(
+                """
+                ALTER TABLE items
+                ADD COLUMN auth_evidence_json TEXT NOT NULL DEFAULT '{}'
+                """
+            )
+
+        kill_switch_table_existed = connection.execute(
+            """
+            SELECT 1
+            FROM sqlite_master
+            WHERE type = 'table' AND name = 'kill_switch'
+            """
+        ).fetchone() is not None
+
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS kill_switch (
+                singleton_id INTEGER PRIMARY KEY CHECK (singleton_id = 1),
+                state TEXT NOT NULL CHECK (state IN ('RUNNING', 'HALTED')),
+                reason TEXT,
+                halted_at TEXT,
+                updated_at TEXT NOT NULL
+            )
+            """
+        )
+
+        # Seed RUNNING only when creating the table for the first time.
+        # A missing row in an existing table is corruption, not permission
+        # to resume payment dispatch.
+        if not kill_switch_table_existed:
+            now = datetime.now(timezone.utc).isoformat()
+            connection.execute(
+                """
+                INSERT INTO kill_switch (
+                    singleton_id, state, reason, halted_at, updated_at
+                )
+                VALUES (1, 'RUNNING', NULL, NULL, ?)
+                """,
+                (now,),
+            )
 
         connection.execute(
             """
@@ -84,6 +143,7 @@ def save_item(
     validation_outcome: ValidationOutcome,
     policy_decision: PolicyDecision,
     sender_auth_level: SenderAuthLevel,
+    auth_evidence: dict | None = None,
 ) -> None:
     """Persist a processed bill and its initial workflow state."""
 
@@ -120,11 +180,12 @@ def save_item(
                 validation_outcome,
                 policy_decision,
                 sender_auth_level,
+                auth_evidence_json,
                 state,
                 created_at,
                 updated_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 bill.item_id,
@@ -139,10 +200,30 @@ def save_item(
                 validation_outcome.value,
                 policy_decision.value,
                 sender_auth_level.value,
+                json.dumps(auth_evidence or {}, ensure_ascii=False),
                 state.value,
                 now,
                 now,
             ),
+        )
+
+        append_event(
+            connection,
+            db_path,
+            entity_type="item",
+            entity_id=bill.item_id,
+            event_type="ITEM_CREATED",
+            new_state=state.value,
+            payload={
+                "source_id": bill.source_id,
+                "creditor_name": bill.creditor_name,
+                "amount_minor": bill.amount_minor,
+                "currency": bill.currency,
+                "invoice_reference": bill.invoice_reference,
+                "validation_outcome": validation_outcome.value,
+                "policy_decision": policy_decision.value,
+                "sender_auth_level": sender_auth_level.value,
+            },
         )
 
 

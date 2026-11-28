@@ -8,3 +8,6 @@ hypothesis>=6.120,<7.0
 tzdata>=2025.1
 
 pycountry>=24.6.1,<25.0
+dkimpy>=1.1.8,<2.0
+cryptography>=44,<47
+itsdangerous>=2.2,<3.0

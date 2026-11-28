@@ -1,4 +1,4 @@
-from pathlib import Path
+﻿from pathlib import Path
 
 from cosigner.models import (
     PolicyDecision,
@@ -25,24 +25,30 @@ HOSTILE_EMAIL = (
 )
 
 
-def test_good_bill_with_simulated_authenticated_sender_proceeds(tmp_path):
+def test_good_unsigned_bill_requires_review(tmp_path, monkeypatch):
+    monkeypatch.delenv("COSIGNER_DKIM_KEYS_FILE", raising=False)
+
     result = process_email(
         email_path=GOOD_EMAIL,
         db_path=tmp_path / "good.db",
-        sender_auth_level=SenderAuthLevel.E1_PINNED_DKIM,
     )
 
     assert result.validation_outcome == ValidationOutcome.VALID
-    assert result.policy_decision == PolicyDecision.PROCEED
+    assert result.sender_auth_level == SenderAuthLevel.UNAUTHENTICATED
+    assert result.policy_decision == PolicyDecision.REVIEW_REQUIRED
+    assert result.auth_evidence.authenticated is False
 
 
-def test_hostile_bill_requires_review(tmp_path):
+def test_hostile_bill_requires_review(tmp_path, monkeypatch):
+    monkeypatch.delenv("COSIGNER_DKIM_KEYS_FILE", raising=False)
+
     result = process_email(
         email_path=HOSTILE_EMAIL,
         db_path=tmp_path / "hostile.db",
-        sender_auth_level=SenderAuthLevel.UNAUTHENTICATED,
     )
 
     assert result.bill.creditor_name == "Unknown Utilities"
     assert result.validation_outcome == ValidationOutcome.VALID
+    assert result.sender_auth_level == SenderAuthLevel.UNAUTHENTICATED
     assert result.policy_decision == PolicyDecision.REVIEW_REQUIRED
+    assert result.auth_evidence.authenticated is False

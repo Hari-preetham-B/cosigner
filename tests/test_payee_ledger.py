@@ -232,3 +232,62 @@ def test_list_trusted_payees_excludes_sensitive_fields(tmp_path):
     assert "account_identifier" not in payees[0]
     assert "TEST-ACCOUNT-001" not in str(payees)
     assert "Example Utilities Pvt Ltd" not in str(payees)
+
+
+
+def test_adding_trusted_payee_appends_audit_event(tmp_path):
+    from cosigner.storage.audit import verify_audit_chain
+    from cosigner.storage.database import get_connection
+
+    db_path = tmp_path / "audited-payee.db"
+    payee = make_payee()
+
+    add_trusted_payee(db_path, payee)
+
+    result = verify_audit_chain(db_path)
+    assert result["valid"] is True
+    assert result["event_count"] == 1
+
+    with get_connection(db_path) as connection:
+        event = connection.execute(
+            """
+            SELECT entity_type, entity_id, event_type, new_state, payload_hash
+            FROM audit_events
+            """
+        ).fetchone()
+
+    assert event["entity_type"] == "payee"
+    assert event["entity_id"] == payee.payee_id
+    assert event["event_type"] == "PAYEE_ADDED"
+    assert event["new_state"] == "ACTIVE"
+    assert len(event["payload_hash"]) == 64
+
+    audit_text = str(dict(event))
+    assert payee.beneficiary_name not in audit_text
+    assert payee.account_identifier not in audit_text
+
+
+def test_adding_payee_rolls_back_when_audit_append_fails(
+    tmp_path,
+    monkeypatch,
+):
+    import cosigner.ledger.payee_ledger as payee_module
+
+    from cosigner.storage.database import get_connection
+
+    db_path = tmp_path / "payee-audit-failure.db"
+
+    def reject_audit(*args, **kwargs):
+        raise RuntimeError("forced audit failure")
+
+    monkeypatch.setattr(payee_module, "append_event", reject_audit)
+
+    with pytest.raises(RuntimeError, match="forced audit failure"):
+        add_trusted_payee(db_path, make_payee())
+
+    with get_connection(db_path) as connection:
+        count = connection.execute(
+            "SELECT COUNT(*) FROM trusted_payees"
+        ).fetchone()[0]
+
+    assert count == 0

@@ -419,3 +419,91 @@ def test_invalid_utf8_csv_is_rejected(tmp_path):
 
     with pytest.raises(ValueError, match="valid UTF-8"):
         parse_payee_csv(path)
+
+
+
+def test_csv_import_appends_one_audit_event_per_payee(tmp_path):
+    from cosigner.storage.audit import verify_audit_chain
+
+    db_path = tmp_path / "audited-import.db"
+    path = write_csv(
+        tmp_path,
+        [
+            make_row(),
+            make_row(
+                payee_id="PAYEE-002",
+                creditor_name="Example Water",
+                active="false",
+            ),
+        ],
+    )
+
+    assert import_trusted_payees(db_path, path) == 2
+
+    result = verify_audit_chain(db_path)
+    assert result["valid"] is True
+    assert result["event_count"] == 2
+
+    with get_connection(db_path) as connection:
+        events = connection.execute(
+            """
+            SELECT entity_type, entity_id, event_type, new_state
+            FROM audit_events
+            ORDER BY sequence
+            """
+        ).fetchall()
+
+    assert [
+        (row["entity_type"], row["entity_id"], row["event_type"], row["new_state"])
+        for row in events
+    ] == [
+        ("payee", "PAYEE-001", "PAYEE_IMPORTED", "ACTIVE"),
+        ("payee", "PAYEE-002", "PAYEE_IMPORTED", "INACTIVE"),
+    ]
+
+
+def test_csv_import_rolls_back_all_payees_when_audit_append_fails(
+    tmp_path,
+    monkeypatch,
+):
+    import cosigner.ledger.payee_import as import_module
+
+    db_path = tmp_path / "import-audit-failure.db"
+    path = write_csv(
+        tmp_path,
+        [
+            make_row(),
+            make_row(
+                payee_id="PAYEE-002",
+                creditor_name="Example Water",
+            ),
+        ],
+    )
+
+    def reject_audit(*args, **kwargs):
+        raise RuntimeError("forced audit failure")
+
+    monkeypatch.setattr(import_module, "append_event", reject_audit)
+
+    with pytest.raises(RuntimeError, match="forced audit failure"):
+        import_trusted_payees(db_path, path)
+
+    assert count_payees(db_path) == 0
+
+    with get_connection(db_path) as connection:
+        audit_table = connection.execute(
+            """
+            SELECT name
+            FROM sqlite_master
+            WHERE type = 'table' AND name = 'audit_events'
+            """
+        ).fetchone()
+
+        if audit_table is None:
+            event_count = 0
+        else:
+            event_count = connection.execute(
+                "SELECT COUNT(*) FROM audit_events"
+            ).fetchone()[0]
+
+    assert event_count == 0

@@ -1,0 +1,112 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>Cosigner | Owner Dashboard</title>
+  <link rel="stylesheet" href="/static/dashboard.css">
+  <script src="/static/dashboard.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <div class="eyebrow">LIFE ADMIN AGENT</div>
+      <h1>Cosigner</h1>
+    </div>
+    <div class="header-right">
+      <span id="connection" class="muted">Connecting</span>
+      <button id="logout" class="secondary hidden" type="button">Sign out</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="login-panel" class="panel login-panel">
+      <div class="eyebrow">OWNER ACCESS</div>
+      <h2>Sign in to Cosigner</h2>
+      <p class="muted">Enter the owner token generated during dashboard setup.</p>
+      <form id="login-form">
+        <label for="owner-token">Owner token</label>
+        <input id="owner-token" type="password" autocomplete="current-password"
+               required maxlength="512">
+        <button type="submit">Sign in</button>
+      </form>
+      <p id="login-error" class="error" role="alert"></p>
+    </section>
+
+    <section id="dashboard" class="hidden">
+      <div class="section-heading">
+        <div>
+          <div class="eyebrow">OVERVIEW</div>
+          <h2>Operations</h2>
+        </div>
+        <button id="refresh" class="secondary" type="button">Refresh</button>
+      </div>
+
+      <section class="status-grid">
+        <article class="panel">
+          <div class="eyebrow">DISPATCH CONTROL</div>
+          <div id="kill-state" class="metric">Loading</div>
+          <p id="kill-reason" class="muted"></p>
+          <div class="actions">
+            <button id="halt" class="danger" type="button">Halt dispatch</button>
+            <button id="reset" class="secondary" type="button">Reset kill switch</button>
+          </div>
+        </article>
+        <article class="panel">
+          <div class="eyebrow">BILL QUEUE</div>
+          <div id="item-count" class="metric">0</div>
+          <p class="muted">Processed bill records</p>
+        </article>
+        <article class="panel">
+          <div class="eyebrow">PAYMENT EFFECTS</div>
+          <div id="effect-count" class="metric">0</div>
+          <p class="muted">Durable payment intents and outcomes</p>
+        </article>
+        <article class="panel">
+          <div class="eyebrow">TRUSTED PAYEES</div>
+          <div id="payee-count" class="metric">0</div>
+          <p class="muted">Registered payment destinations</p>
+        </article>
+      </section>
+
+      <section class="panel">
+        <div class="section-heading">
+          <div>
+            <div class="eyebrow">INCOMING BILLS</div>
+            <h2>Bill queue</h2>
+          </div>
+        </div>
+        <div id="items" class="table-wrap"></div>
+      </section>
+
+      <section class="panel">
+        <div class="section-heading">
+          <div>
+            <div class="eyebrow">CONTROLLED SIDE EFFECTS</div>
+            <h2>Payment activity</h2>
+          </div>
+        </div>
+        <div id="effects" class="table-wrap"></div>
+      </section>
+
+      <section class="panel">
+        <div class="section-heading">
+          <div>
+            <div class="eyebrow">OWNER-MANAGED DESTINATIONS</div>
+            <h2>Trusted payees</h2>
+          </div>
+        </div>
+        <div id="payees" class="table-wrap"></div>
+      </section>
+    </section>
+
+    <p id="message" role="status" aria-live="polite"></p>
+  </main>
+
+  <footer>
+    <span>Cosigner local owner dashboard</span>
+    <span>Synthetic payment environment only</span>
+  </footer>
+</body>
+</html>

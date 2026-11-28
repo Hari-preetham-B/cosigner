@@ -20,6 +20,8 @@
 | Research & Study | 4 |
 | **Total** | **20** |
 
+The extracted source contains 23 files, including the 20 inputs and supporting documentation and metadata.
+
 ## Evaluation rules
 
 1. Preserve the original test inputs.
@@ -38,6 +40,8 @@ The downloaded archive and extracted source are stored under:
 
 ## Results location
 
-Evaluation results will be committed under:
+Initial compatibility and coverage results:
 
-`tests/trap-pack/`
+`tests/trap-pack/INITIAL_EVALUATION.md`
+
+The initial evaluation is incomplete. Four Life Admin inputs were explicitly tested for unsupported-format rejection. The other 16 official inputs have not been individually evaluated. No full-pack pass is claimed.

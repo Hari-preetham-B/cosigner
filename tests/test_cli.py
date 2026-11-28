@@ -238,3 +238,68 @@ def test_list_payees_command_handles_database_error(
 
     assert result == 1
     assert "Unable to list trusted payees" in output
+
+
+def test_audit_verify_command_reports_valid_chain(
+    monkeypatch,
+    tmp_path,
+    capsys,
+):
+    from cosigner.ledger.payee_import import import_trusted_payees
+
+    monkeypatch.setenv("COSIGNER_HOME", str(tmp_path))
+    import_trusted_payees(
+        tmp_path / "cosigner.db",
+        SAMPLE_PAYEES,
+    )
+
+    result = run_cli(monkeypatch, "audit-verify")
+    output = capsys.readouterr().out
+
+    assert result == 0
+    assert "Audit verification PASSED" in output
+    assert "Events verified: 2" in output
+    assert "Chain head:" in output
+
+
+def test_audit_verify_command_detects_tampering(
+    monkeypatch,
+    tmp_path,
+    capsys,
+):
+    import sqlite3
+
+    from cosigner.ledger.payee_import import import_trusted_payees
+
+    monkeypatch.setenv("COSIGNER_HOME", str(tmp_path))
+    db_path = tmp_path / "cosigner.db"
+    import_trusted_payees(db_path, SAMPLE_PAYEES)
+
+    connection = sqlite3.connect(db_path)
+    try:
+        connection.execute(
+            "UPDATE audit_events SET event_type = 'TAMPERED' WHERE sequence = 1"
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+    result = run_cli(monkeypatch, "audit-verify")
+    output = capsys.readouterr().out
+
+    assert result == 1
+    assert "Audit verification FAILED" in output
+
+
+def test_audit_verify_command_rejects_missing_database(
+    monkeypatch,
+    tmp_path,
+    capsys,
+):
+    monkeypatch.setenv("COSIGNER_HOME", str(tmp_path))
+
+    result = run_cli(monkeypatch, "audit-verify")
+    output = capsys.readouterr().out
+
+    assert result == 1
+    assert "database does not exist" in output

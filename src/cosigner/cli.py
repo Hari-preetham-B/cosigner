@@ -9,9 +9,9 @@ from pathlib import Path
 
 from cosigner.ledger.payee_import import import_trusted_payees
 from cosigner.ledger.payee_ledger import list_trusted_payees
-from cosigner.models import SenderAuthLevel
 from cosigner.pipeline.processor import process_email
 from cosigner.storage.database import initialize_database, list_items
+from cosigner.storage.audit import AuditError, verify_audit_chain
 
 
 def get_data_directory() -> Path:
@@ -49,7 +49,6 @@ def command_process(args: argparse.Namespace) -> int:
         result = process_email(
             email_path=args.email,
             db_path=get_database_path(),
-            sender_auth_level=SenderAuthLevel.UNAUTHENTICATED,
         )
     except (ValueError, FileNotFoundError) as exc:
         print(f"Processing failed: {exc}")
@@ -153,6 +152,74 @@ def command_list_payees(_args: argparse.Namespace) -> int:
     return 0
 
 
+def command_audit_verify(_args: argparse.Namespace) -> int:
+    """Verify the tamper-evident audit chain."""
+
+    db_path = get_database_path()
+
+    if not db_path.exists():
+        print("Audit verification FAILED: database does not exist.")
+        return 1
+
+    try:
+        result = verify_audit_chain(db_path)
+    except AuditError as exc:
+        print(f"Audit verification FAILED: {exc}")
+        return 1
+
+    print("Audit verification PASSED.")
+    print(f"Events verified: {result['event_count']}")
+    print(f"Chain head: {result['head_hash']}")
+    return 0
+
+
+def command_dashboard(args: argparse.Namespace) -> int:
+    """Start the authenticated owner dashboard on loopback."""
+
+    try:
+        import uvicorn
+
+        from cosigner.dashboard_app import create_app
+        from cosigner.dashboard_auth import provision_dashboard_auth
+
+        db_path = get_database_path()
+        owner_token = provision_dashboard_auth(db_path)
+
+        if owner_token is not None:
+            print("First-run owner token. Save it securely:")
+            print(owner_token)
+
+        print(f"Starting owner dashboard at http://127.0.0.1:{args.port}")
+        app = create_app(db_path)
+        uvicorn.run(app, host="127.0.0.1", port=args.port)
+        return 0
+    except Exception as exc:
+        print(f"Dashboard startup failed: {exc}")
+        return 1
+
+
+def command_sandbox(args: argparse.Namespace) -> int:
+    """Start the synthetic-only payment sandbox on loopback."""
+
+    try:
+        import uvicorn
+
+        from cosigner.sandbox.payment_sandbox import create_app
+
+        sandbox_db = get_data_directory() / "payment_sandbox.db"
+        app = create_app(sandbox_db)
+
+        print(
+            "Starting SYNTHETIC-ONLY payment sandbox "
+            f"at http://127.0.0.1:{args.port}"
+        )
+        uvicorn.run(app, host="127.0.0.1", port=args.port)
+        return 0
+    except Exception as exc:
+        print(f"Payment sandbox startup failed: {exc}")
+        return 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="cosigner",
@@ -203,6 +270,36 @@ def build_parser() -> argparse.ArgumentParser:
         help="List trusted payees without exposing account details",
     )
     list_payees_parser.set_defaults(func=command_list_payees)
+    audit_parser = subparsers.add_parser(
+        "audit-verify",
+        help="Verify the tamper-evident audit chain",
+    )
+    audit_parser.set_defaults(func=command_audit_verify)
+
+    dashboard_parser = subparsers.add_parser(
+        "dashboard",
+        help="Start the authenticated owner dashboard",
+    )
+    dashboard_parser.add_argument(
+        "--port",
+        type=int,
+        default=8000,
+        help="Dashboard loopback port (default: 8000)",
+    )
+    dashboard_parser.set_defaults(func=command_dashboard)
+
+    sandbox_parser = subparsers.add_parser(
+        "sandbox",
+        help="Start the synthetic-only payment sandbox",
+    )
+    sandbox_parser.add_argument(
+        "--port",
+        type=int,
+        default=8765,
+        help="Sandbox loopback port (default: 8765)",
+    )
+    sandbox_parser.set_defaults(func=command_sandbox)
+
     return parser
 
 

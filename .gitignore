@@ -44,3 +44,6 @@ Thumbs.db
 build/
 dist/
 *.egg-info/
+
+# External audit signing keys
+*.audit.key

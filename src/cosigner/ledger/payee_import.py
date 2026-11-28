@@ -10,6 +10,7 @@ from pydantic import ValidationError
 from cosigner.ledger.payee_ledger import normalize_creditor_name
 from cosigner.models_payee import TrustedPayee
 from cosigner.storage.database import get_connection, initialize_database
+from cosigner.storage.audit import append_event
 
 
 EXPECTED_COLUMNS = (
@@ -219,5 +220,21 @@ def import_trusted_payees(
                 for payee in payees
             ],
         )
+
+        for payee in payees:
+            append_event(
+                connection,
+                db_path,
+                entity_type="payee",
+                entity_id=payee.payee_id,
+                event_type="PAYEE_IMPORTED",
+                new_state="ACTIVE" if payee.active else "INACTIVE",
+                payload={
+                    "creditor_name": payee.creditor_name,
+                    "currency": payee.currency,
+                    "version": payee.version,
+                    "active": payee.active,
+                },
+            )
 
     return len(payees)
