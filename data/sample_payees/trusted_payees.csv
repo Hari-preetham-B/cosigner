@@ -1,0 +1,3 @@
+﻿payee_id,creditor_name,currency,beneficiary_name,account_identifier,active,version
+PAYEE-001,Example Utilities,INR,Example Utilities Pvt Ltd,TEST-ACCOUNT-001,true,1
+PAYEE-002,Example Water,INR,Example Water Pvt Ltd,TEST-ACCOUNT-002,true,1

@@ -60,6 +60,23 @@ def initialize_database(db_path: str | Path) -> None:
             """
         )
 
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS trusted_payees (
+                payee_id TEXT PRIMARY KEY,
+                creditor_name TEXT NOT NULL,
+                creditor_name_normalized TEXT NOT NULL,
+                currency TEXT NOT NULL CHECK (length(currency) = 3),
+                beneficiary_name TEXT NOT NULL,
+                account_identifier TEXT NOT NULL,
+                active INTEGER NOT NULL CHECK (active IN (0, 1)),
+                version INTEGER NOT NULL CHECK (version >= 1),
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+            """
+        )
+
 
 def save_item(
     db_path: str | Path,

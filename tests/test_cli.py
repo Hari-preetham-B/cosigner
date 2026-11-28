@@ -4,6 +4,7 @@ from cosigner.cli import main
 
 
 SAMPLE_EMAIL = "data/sample_bills/electricity_bill.eml"
+SAMPLE_PAYEES = "data/sample_payees/trusted_payees.csv"
 
 
 def run_cli(monkeypatch, *arguments):
@@ -98,3 +99,142 @@ def test_process_command_rejects_missing_file(
     assert result == 1
     assert "Processing failed" in output
     assert not (tmp_path / "cosigner.db").exists()
+
+
+def test_import_payees_command(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("COSIGNER_HOME", str(tmp_path))
+
+    result = run_cli(
+        monkeypatch,
+        "import-payees",
+        SAMPLE_PAYEES,
+    )
+
+    output = capsys.readouterr().out
+
+    assert result == 0
+    assert "Successfully imported 2 trusted payees" in output
+    assert "TEST-ACCOUNT-001" not in output
+    assert "TEST-ACCOUNT-002" not in output
+    assert (tmp_path / "cosigner.db").exists()
+
+
+def test_import_payees_command_rejects_missing_file(
+    monkeypatch,
+    tmp_path,
+    capsys,
+):
+    monkeypatch.setenv("COSIGNER_HOME", str(tmp_path))
+
+    result = run_cli(
+        monkeypatch,
+        "import-payees",
+        str(tmp_path / "missing.csv"),
+    )
+
+    output = capsys.readouterr().out
+
+    assert result == 1
+    assert "Payee import failed" in output
+    assert not (tmp_path / "cosigner.db").exists()
+
+
+def test_import_payees_command_rejects_invalid_csv(
+    monkeypatch,
+    tmp_path,
+    capsys,
+):
+    monkeypatch.setenv("COSIGNER_HOME", str(tmp_path))
+
+    invalid_csv = tmp_path / "invalid.csv"
+    invalid_csv.write_text(
+        "payee_id,creditor_name\nPAYEE-001,Example Utilities\n",
+        encoding="utf-8",
+    )
+
+    result = run_cli(
+        monkeypatch,
+        "import-payees",
+        str(invalid_csv),
+    )
+
+    output = capsys.readouterr().out
+
+    assert result == 1
+    assert "Payee import failed" in output
+    assert not (tmp_path / "cosigner.db").exists()
+
+
+def test_list_payees_command_hides_sensitive_fields(
+    monkeypatch,
+    tmp_path,
+    capsys,
+):
+    from cosigner.ledger.payee_import import import_trusted_payees
+
+    monkeypatch.setenv("COSIGNER_HOME", str(tmp_path))
+
+    import_trusted_payees(
+        tmp_path / "cosigner.db",
+        SAMPLE_PAYEES,
+    )
+
+    result = run_cli(monkeypatch, "list-payees")
+    output = capsys.readouterr().out
+
+    assert result == 0
+    assert "Trusted payees: 2" in output
+    assert "PAYEE-001" in output
+    assert "PAYEE-002" in output
+    assert "Example Utilities" in output
+    assert "Example Water" in output
+    assert "INR" in output
+    assert "ACTIVE" in output
+    assert "TEST-ACCOUNT-001" not in output
+    assert "TEST-ACCOUNT-002" not in output
+    assert "Example Utilities Pvt Ltd" not in output
+    assert "Example Water Pvt Ltd" not in output
+
+
+def test_list_payees_command_before_initialization(
+    monkeypatch,
+    tmp_path,
+    capsys,
+):
+    monkeypatch.setenv("COSIGNER_HOME", str(tmp_path))
+
+    result = run_cli(monkeypatch, "list-payees")
+    output = capsys.readouterr().out
+
+    assert result == 0
+    assert "has not been initialized" in output
+
+
+def test_list_payees_command_with_empty_ledger(
+    monkeypatch,
+    tmp_path,
+    capsys,
+):
+    monkeypatch.setenv("COSIGNER_HOME", str(tmp_path))
+
+    run_cli(monkeypatch, "init")
+    result = run_cli(monkeypatch, "list-payees")
+    output = capsys.readouterr().out
+
+    assert result == 0
+    assert "No trusted payees" in output
+
+def test_list_payees_command_handles_database_error(
+    monkeypatch,
+    tmp_path,
+    capsys,
+):
+    monkeypatch.setenv("COSIGNER_HOME", str(tmp_path))
+    database_path = tmp_path / "cosigner.db"
+    database_path.write_bytes(b"not a valid SQLite database")
+
+    result = run_cli(monkeypatch, "list-payees")
+    output = capsys.readouterr().out
+
+    assert result == 1
+    assert "Unable to list trusted payees" in output

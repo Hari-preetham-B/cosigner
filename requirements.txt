@@ -6,3 +6,5 @@ uvicorn[standard]>=0.34,<1.0
 httpx>=0.28,<1.0
 hypothesis>=6.120,<7.0
 tzdata>=2025.1
+
+pycountry>=24.6.1,<25.0

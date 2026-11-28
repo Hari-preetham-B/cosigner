@@ -4,8 +4,11 @@ Cosigner command-line interface.
 
 import argparse
 import os
+import sqlite3
 from pathlib import Path
 
+from cosigner.ledger.payee_import import import_trusted_payees
+from cosigner.ledger.payee_ledger import list_trusted_payees
 from cosigner.models import SenderAuthLevel
 from cosigner.pipeline.processor import process_email
 from cosigner.storage.database import initialize_database, list_items
@@ -59,7 +62,10 @@ def command_process(args: argparse.Namespace) -> int:
     print(f"Due date: {result.bill.due_date}")
     print(f"Validation: {result.validation_outcome.value}")
     print(f"Policy: {result.policy_decision.value}")
-    print(f"State: {'REVIEW_REQUIRED' if result.policy_decision.value == 'REVIEW_REQUIRED' else 'READY'}")
+    print(
+        "State: "
+        f"{'REVIEW_REQUIRED' if result.policy_decision.value == 'REVIEW_REQUIRED' else 'READY'}"
+    )
 
     return 0
 
@@ -89,6 +95,59 @@ def command_status(_args: argparse.Namespace) -> int:
         print(f"Validation: {item['validation_outcome']}")
         print(f"Policy: {item['policy_decision']}")
         print(f"State: {item['state']}")
+        print("-" * 72)
+
+    return 0
+
+
+def command_import_payees(args: argparse.Namespace) -> int:
+    """Import owner-approved trusted payees from a CSV file."""
+
+    try:
+        imported_count = import_trusted_payees(
+            db_path=get_database_path(),
+            csv_path=args.csv,
+        )
+    except (ValueError, FileNotFoundError, sqlite3.Error) as exc:
+        print(f"Payee import failed: {exc}")
+        return 1
+
+    print(f"Successfully imported {imported_count} trusted payees.")
+    print("Account identifiers were not displayed.")
+
+    return 0
+
+
+def command_list_payees(_args: argparse.Namespace) -> int:
+    """List trusted payees without displaying sensitive payment details."""
+
+    db_path = get_database_path()
+
+    if not db_path.exists():
+        print("Cosigner has not been initialized.")
+        print("Run: python -m cosigner init")
+        return 0
+
+    try:
+        payees = list_trusted_payees(db_path)
+    except sqlite3.Error as exc:
+        print(f"Unable to list trusted payees: {exc}")
+        return 1
+
+    if not payees:
+        print("No trusted payees have been registered.")
+        return 0
+
+    print(f"Trusted payees: {len(payees)}")
+    print("=" * 72)
+
+    for payee in payees:
+        status = "ACTIVE" if payee["active"] else "INACTIVE"
+        print(f"Payee ID: {payee['payee_id']}")
+        print(f"Creditor: {payee['creditor_name']}")
+        print(f"Currency: {payee['currency']}")
+        print(f"Status: {status}")
+        print(f"Version: {payee['version']}")
         print("-" * 72)
 
     return 0
@@ -128,6 +187,22 @@ def build_parser() -> argparse.ArgumentParser:
     )
     status_parser.set_defaults(func=command_status)
 
+    import_parser = subparsers.add_parser(
+        "import-payees",
+        help="Import trusted payees from a CSV file",
+    )
+    import_parser.add_argument(
+        "csv",
+        type=Path,
+        help="Path to the trusted-payee CSV file",
+    )
+    import_parser.set_defaults(func=command_import_payees)
+
+    list_payees_parser = subparsers.add_parser(
+        "list-payees",
+        help="List trusted payees without exposing account details",
+    )
+    list_payees_parser.set_defaults(func=command_list_payees)
     return parser
 
 

@@ -102,3 +102,18 @@ def test_contract_enums_have_expected_values():
     assert len(SenderAuthLevel) == 3
     assert len(ValidationOutcome) == 3
     assert len(PolicyDecision) == 3
+
+
+@pytest.mark.parametrize("currency", ["INR", "USD", "EUR", "GBP"])
+def test_bill_accepts_supported_payment_currencies(currency):
+    bill = make_valid_bill(currency=currency)
+    assert bill.currency == currency
+
+
+@pytest.mark.parametrize(
+    "currency",
+    ["XXX", "XTS", "XAU", "DEM", "ABC", "inr", "IN", "INR1"],
+)
+def test_bill_rejects_unsupported_payment_currencies(currency):
+    with pytest.raises(ValidationError):
+        make_valid_bill(currency=currency)

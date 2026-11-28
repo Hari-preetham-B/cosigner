@@ -1,4 +1,3 @@
-
 """
 Cosigner foundational data models.
 
@@ -10,7 +9,9 @@ from datetime import date
 from enum import StrEnum
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from cosigner.currency import is_supported_payment_currency
 
 
 class CosignerBaseModel(BaseModel):
@@ -89,8 +90,19 @@ class Bill(CosignerBaseModel):
     source_id: str = Field(min_length=1)
     creditor_name: str = Field(min_length=1)
     amount_minor: int = Field(strict=True, gt=0)
-    currency: str = Field(pattern=r"^[A-Z]{3}$")
+    currency: str = Field(min_length=3, max_length=3)
     due_date: date
     invoice_reference: str = Field(min_length=1)
     extraction_mode: ExtractionMode
     evidence: list[EvidenceReference] = Field(min_length=1)
+
+    @field_validator("currency")
+    @classmethod
+    def validate_payment_currency(cls, value: str) -> str:
+        """Reject currencies outside the supported payment allowlist."""
+
+        if not is_supported_payment_currency(value):
+            raise ValueError(
+                "Currency is not supported for Cosigner payments."
+            )
+        return value
