@@ -1,0 +1,21 @@
+﻿From: billing@example-utilities.com
+To: accounts@example.com
+Subject: Electricity Bill - December 2026
+Date: Sat, 28 Nov 2026 10:00:00 +0530
+Message-ID: <bill-001@example-utilities.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+
+Dear Customer,
+
+Your electricity bill is ready.
+
+Creditor: Example Utilities
+Invoice Reference: EU-2026-001
+Amount Due: INR 1,250.00
+Due Date: 2026-12-15
+
+Please review the bill and arrange payment before the due date.
+
+Regards,
+Example Utilities Billing Team
