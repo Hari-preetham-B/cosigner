@@ -87,8 +87,8 @@
 - [x] README review and local-link verification
 - [x] Fresh-clone setup verification (Python 3.13.14; 311 tests passed, 1 warning)
 - [x] Final security and repository review
-- [ ] G3 commit and push
-- [ ] GitHub Actions verification
+- [x] G3 commit and push
+- [x] GitHub Actions verification
 
 ## G4: Hardening and packaging
 
@@ -121,6 +121,20 @@
 - [x] Compatibility check passed
 - [x] Full test suite passed (311 passed, 1 warning in 18.03s)
 - [x] G4.1 changes isolated on branch `g4.1-packaging`
+
+### G4.2: Trap Pack classification
+
+- [x] All 20 original Trap Pack inputs independently inspected
+- [x] All 20 inputs classified by format, relevance, hostile technique or data issue, and expected safe outcome
+- [x] Direct Life Admin inputs distinguished from cross-track security and reliability cases
+- [x] Classification document created at `docs/TRAP_PACK_CLASSIFICATION.md`
+- [x] Classification structure validated: 20 unique IDs, five columns per row, valid UTF-8, no trailing whitespace
+- [x] Original 20 input files and source ZIP verified unchanged
+- [x] Input 10 confirmed truncated in both the original ZIP and committed Git blob
+- [ ] Organiser confirmation of cross-track applicability
+- [ ] Independent semantic Trap Pack evaluation
+- [ ] Official expected outcomes and manifest comparison
+- [ ] G4.2 classification review and sign-off
 
 ## Submission readiness
 
